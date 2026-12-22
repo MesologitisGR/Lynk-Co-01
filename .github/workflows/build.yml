@@ -1,7 +1,10 @@
 name: Build APK
 on:
   push:
+    branches: [lynkdash-apk]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,3 +24,14 @@ jobs:
         with:
           name: LynkDash-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish APK to apk-out branch
+        run: |
+          mkdir /tmp/out
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/out/LynkDash-debug.apk
+          cd /tmp/out
+          git init -q -b apk-out
+          git config user.name github-actions
+          git config user.email actions@users.noreply.github.com
+          git add .
+          git commit -q -m "Debug APK ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" apk-out
