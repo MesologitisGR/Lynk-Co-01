@@ -11,7 +11,7 @@ package com.example.lynkdash
  * ώστε να φτιάξεις το layout χωρίς σύνδεση.
  */
 object LynkConfig {
-    const val USE_DEMO = true
+    const val USE_DEMO = false
 
     // Στοιχεία του οχήματος (από τα screenshots σου: 17,6 kWh και 29,4 L = 70% -> 42 L)
     const val BATTERY_KWH = 17.6
