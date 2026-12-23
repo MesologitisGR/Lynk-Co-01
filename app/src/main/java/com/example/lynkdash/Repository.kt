@@ -43,7 +43,7 @@ class Repository(private val store: TokenStore) {
         val req = Request.Builder().url(url)
             .header("Authorization", "Bearer ${Auth.cccToken(store)}")
             .header("Content-Type", "application/json").build()
-        http.newCall(req).execute().use { r ->
+        Net.client(req.url.host).newCall(req).execute().use { r ->
             if (r.code == 401) throw UnauthorizedException()
             val txt = r.body?.string().orEmpty()
             if (!r.isSuccessful) error("HTTP ${r.code}: ${txt.take(200)}")

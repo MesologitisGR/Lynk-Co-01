@@ -25,7 +25,7 @@ class TokenStore(ctx: Context) {
     var userId: String? get() = s("userId"); set(v) = s("userId", v)
     var vin: String get() = s("vin") ?: ""; set(v) = s("vin", v)
 
-    fun clear() { val v = vin; p.edit().clear().apply(); vin = v }
+    fun clear() { val v = vin; p.edit().clear().apply(); vin = v; Net.clearPins() }
     val loggedIn get() = refresh != null
 }
 
@@ -131,7 +131,7 @@ object Auth {
     }
 
     private fun send(req: Request): JSONObject {
-        http.newCall(req).execute().use { r ->
+        Net.client(req.url.host).newCall(req).execute().use { r ->
             val txt = r.body?.string().orEmpty()
             if (!r.isSuccessful) error("HTTP ${r.code} ${req.url.host}: ${txt.take(200)}")
             return JSONObject(txt)
