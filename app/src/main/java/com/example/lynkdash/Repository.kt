@@ -43,10 +43,14 @@ class Repository(private val store: TokenStore) {
         val req = Request.Builder().url(url)
             .header("Authorization", "Bearer ${Auth.cccToken(store)}")
             .header("Content-Type", "application/json").build()
-        Net.client(req.url.host).newCall(req).execute().use { r ->
+        val resp = try { Net.client(req.url.host).newCall(req).execute() }
+        catch (e: java.io.IOException) {
+            throw java.io.IOException("${req.url.host}${req.url.encodedPath} → ${e.javaClass.simpleName}: ${e.message}", e)
+        }
+        resp.use { r ->
             if (r.code == 401) throw UnauthorizedException()
             val txt = r.body?.string().orEmpty()
-            if (!r.isSuccessful) error("HTTP ${r.code}: ${txt.take(200)}")
+            if (!r.isSuccessful) error("HTTP ${r.code} ${req.url.host}${req.url.encodedPath}: ${txt.take(300)}")
             return JSONObject(txt)
         }
     }

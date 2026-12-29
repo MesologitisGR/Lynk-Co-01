@@ -131,9 +131,13 @@ object Auth {
     }
 
     private fun send(req: Request): JSONObject {
-        Net.client(req.url.host).newCall(req).execute().use { r ->
+        val resp = try { Net.client(req.url.host).newCall(req).execute() }
+        catch (e: java.io.IOException) {
+            throw java.io.IOException("${req.url.host}${req.url.encodedPath} → ${e.javaClass.simpleName}: ${e.message}", e)
+        }
+        resp.use { r ->
             val txt = r.body?.string().orEmpty()
-            if (!r.isSuccessful) error("HTTP ${r.code} ${req.url.host}: ${txt.take(200)}")
+            if (!r.isSuccessful) error("HTTP ${r.code} ${req.url.host}${req.url.encodedPath}: ${txt.take(300)}")
             return JSONObject(txt)
         }
     }

@@ -240,8 +240,8 @@ fun LoginScreen(store: TokenStore, onDone: () -> Unit) {
                 modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(12.dp))
             Button(onClick = { started = true }) { Text("Login μέσω browser") }
-            status?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Text("Προσοχή: η Lynk & Co επιτρέπει μία συσκευή τη φορά· το login εδώ μπορεί να αποσυνδέσει την επίσημη εφαρμογή.",
+            status?.let { androidx.compose.foundation.text.selection.SelectionContainer { Text(it, color = MaterialTheme.colorScheme.error) } }
+            Text("Συνιστάται: φτιάξε στην επίσημη εφαρμογή έναν δεύτερο οδηγό (άλλο email) και συνδέσου εδώ με αυτόν. Με τον κύριο λογαριασμό, η Lynk αποσυνδέει την επίσημη εφαρμογή.",
                 fontSize = 12.sp, modifier = Modifier.padding(top = 16.dp))
         }
         return

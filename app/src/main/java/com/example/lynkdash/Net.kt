@@ -8,6 +8,7 @@ import java.security.MessageDigest
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
@@ -17,7 +18,7 @@ import javax.net.ssl.X509TrustManager
  * Αντί να απενεργοποιήσουμε τον έλεγχο, για ΑΥΤΑ ΜΟΝΟ τα hosts κάνουμε "trust on first use":
  *  - Αν το πιστοποιητικό είναι κανονικά έγκυρο -> περνάει.
  *  - Αλλιώς, την 1η φορά αποθηκεύεται το SHA-256 αποτύπωμά του. Μετά πρέπει να ταιριάζει.
- * Το hostname ελέγχεται πάντα κανονικά. Η 1η σύνδεση δεν επαληθεύεται· κάνε την σε έμπιστο δίκτυο.
+ * Το hostname ελέγχεται κανονικά· αν αποτύχει, γίνεται δεκτό μόνο το ίδιο ακριβώς πιστοποιητικό που είχε αποθηκευτεί. Η 1η σύνδεση δεν επαληθεύεται· κάνε την σε έμπιστο δίκτυο.
  */
 object Net {
     private val pinnedHosts = setOf(
@@ -34,6 +35,9 @@ object Net {
     private fun base() = OkHttpClient.Builder()
         .callTimeout(30, TimeUnit.SECONDS)
 
+    private fun fingerprint(c: X509Certificate): String =
+        MessageDigest.getInstance("SHA-256").digest(c.encoded).joinToString("") { "%02x".format(it) }
+
     fun init(ctx: Context) { prefs = ctx.applicationContext.getSharedPreferences("pins", Context.MODE_PRIVATE) }
 
     fun clearPins() { prefs?.edit()?.clear()?.apply(); cache.clear() }
@@ -48,7 +52,13 @@ object Net {
             val def = tmf.trustManagers.filterIsInstance<X509TrustManager>().first()
             val tm = TofuTrust(host, p, def)
             val ssl = SSLContext.getInstance("TLS").apply { init(null, arrayOf(tm), null) }
-            base().sslSocketFactory(ssl.socketFactory, tm).build()
+            val hv = HostnameVerifier { h, session ->
+                plain.hostnameVerifier.verify(h, session) || runCatching {
+                    val fp = fingerprint(session.peerCertificates[0] as X509Certificate)
+                    p.getString("pin_$h", null) == fp
+                }.getOrDefault(false)
+            }
+            base().sslSocketFactory(ssl.socketFactory, tm).hostnameVerifier(hv).build()
         }
     }
 
@@ -61,20 +71,17 @@ object Net {
             def.checkClientTrusted(chain, authType)
 
         override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
+            val fp = fingerprint(chain[0])
+            val pinned = prefs.getString("pin_$host", null)
             try {
                 def.checkServerTrusted(chain, authType)
             } catch (e: CertificateException) {
-                val fp = MessageDigest.getInstance("SHA-256").digest(chain[0].encoded)
-                    .joinToString("") { "%02x".format(it) }
-                val pinned = prefs.getString("pin_$host", null)
-                if (pinned == null) {
-                    prefs.edit().putString("pin_$host", fp).apply()
-                } else if (pinned != fp) {
-                    throw CertificateException(
-                        "Το πιστοποιητικό του $host άλλαξε. Αν δεν το περίμενες, μη συνδεθείς. " +
-                            "Αλλιώς κάνε Αποσύνδεση και ξανασύνδεση.", e)
-                }
+                if (pinned != null && pinned != fp) throw CertificateException(
+                    "Το πιστοποιητικό του $host άλλαξε. Αν δεν το περίμενες, μη συνδεθείς. " +
+                        "Αλλιώς κάνε Αποσύνδεση και ξανασύνδεση.", e)
             }
+            // Το αποτύπωμα αποθηκεύεται μόνο την 1η φορά και δεν αντικαθίσταται ποτέ
+            if (pinned == null) prefs.edit().putString("pin_$host", fp).apply()
         }
 
         override fun getAcceptedIssuers(): Array<X509Certificate> = def.acceptedIssuers
