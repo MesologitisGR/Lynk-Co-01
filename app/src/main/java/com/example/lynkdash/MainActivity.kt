@@ -213,14 +213,25 @@ fun EditLayout(layout: LayoutPrefs, onDone: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RawData(data: Flat, onBack: () -> Unit) {
+    var q by remember { mutableStateOf("") }
+    val rows = remember(data, q) {
+        val t = q.trim()
+        if (t.isEmpty()) data.entries.toList()
+        else data.entries.filter { it.key.contains(t, ignoreCase = true) || it.value.contains(t, ignoreCase = true) }
+    }
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Ωμά δεδομένα") },
+        TopAppBar(title = { Text("Ωμά δεδομένα (${rows.size}/${data.size})") },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Πίσω") } })
     }) { pad ->
-        LazyColumn(Modifier.padding(pad)) {
-            items(data.entries.toList()) { (k, v) ->
-                ListItem(headlineContent = { Text(v) }, supportingContent = { Text(k) })
-                HorizontalDivider()
+        Column(Modifier.padding(pad)) {
+            OutlinedTextField(q, { q = it }, singleLine = true,
+                label = { Text("Αναζήτηση (π.χ. health, soh, batt, volt)") },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp))
+            LazyColumn {
+                items(rows) { (k, v) ->
+                    ListItem(headlineContent = { Text(v) }, supportingContent = { Text(k) })
+                    HorizontalDivider()
+                }
             }
         }
     }

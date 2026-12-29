@@ -56,6 +56,7 @@ object Tiles {
         TileDef("address", "Τοποθεσία", listOf("vehicle_address")),
         TileDef("updated", "Τελευταία ενημέρωση", listOf(R + "updatedAt")),
         TileDef("battery12", "Μπαταρία 12V", listOf(R + "battery.chargeLevel"), "%", false),
+        TileDef("health12", "Υγεία μπαταρίας 12V", listOf(R + "battery.health"), "", false),
         TileDef("volt12", "Τάση 12V", listOf(R + "battery.voltage"), "V", false),
         TileDef("consumption", "Μέση κατανάλωση", listOf(R + "fuel.averageConsumption"), "L/100km", false),
         TileDef("door_fl", "Πόρτα οδηγού (ανοιχτή)", listOf(S + "vls.doorOpenStatusDriver"), "", false),
