@@ -53,6 +53,10 @@ class Car(val d: Flat) {
     val lon = n(R + "position.longitude")
     val address = v("vehicle_address")
     val updatedAt = v(R + "updatedAt")
+    /** Πότε έστειλε τελευταία φορά δεδομένα το ίδιο το αυτοκίνητο (όχι πότε τα διάβασε το cloud). */
+    val carReportAt: String?
+        get() = v(R + "electricStatus.vehicleUpdatedAt") ?: v(R + "fuel.vehicleUpdatedAt")
+            ?: v(R + "odometer.vehicleUpdatedAt") ?: updatedAt
     val connection = v(S + "evs.chargerStatusData.chargerConnectionStatus")
     val chargeState = v(S + "evs.chargerStatusData.chargerState")
     private val lockStr = v(S + "vls.doorLocksStatus")
@@ -104,5 +108,23 @@ object ChargeTracker {
         val s = startPct ?: return null
         val last = pts.lastOrNull()?.second ?: return null
         return ((last - s) / 100 * LynkConfig.BATTERY_KWH).coerceAtLeast(0.0)
+    }
+}
+
+fun parseInstant(s: String?): java.time.Instant? = s?.let {
+    runCatching { java.time.Instant.parse(it) }.getOrNull()
+        ?: runCatching { java.time.OffsetDateTime.parse(it).toInstant() }.getOrNull()
+        ?: runCatching { java.time.LocalDateTime.parse(it).toInstant(java.time.ZoneOffset.UTC) }.getOrNull()
+}
+
+fun ageMinutes(iso: String?): Long? =
+    parseInstant(iso)?.let { java.time.Duration.between(it, java.time.Instant.now()).toMinutes().coerceAtLeast(0) }
+
+fun ageText(iso: String?): String? = ageMinutes(iso)?.let { m ->
+    when {
+        m < 1 -> "μόλις τώρα"
+        m < 60 -> "πριν $m λεπτά"
+        m < 48 * 60 -> "πριν ${m / 60} ώρες"
+        else -> "πριν ${m / 1440} ημέρες"
     }
 }

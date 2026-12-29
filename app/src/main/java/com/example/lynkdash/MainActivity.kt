@@ -52,7 +52,8 @@ fun App(store: TokenStore, layout: LayoutPrefs, repo: Repository) {
     var data by remember { mutableStateOf<Flat>(emptyMap()) }
     var error by remember { mutableStateOf<String?>(null) }
     var refreshTick by remember { mutableIntStateOf(0) }
-    var autoSeconds by remember { mutableIntStateOf(60) }
+    var autoSeconds by remember { mutableIntStateOf(900) }
+    var lastFetch by remember { mutableStateOf(0L) }
     val car = remember(data) { Car(data) }
 
     // Live ανανέωση: κάθε autoSeconds δευτερόλεπτα + χειροκίνητα με refreshTick
@@ -61,6 +62,7 @@ fun App(store: TokenStore, layout: LayoutPrefs, repo: Repository) {
         while (true) {
             try {
                 data = withContext(Dispatchers.IO) { repo.fetch() }
+                lastFetch = System.currentTimeMillis()
                 ChargeTracker.update(Car(data))
                 error = null
             } catch (e: UnauthorizedException) {
@@ -78,7 +80,7 @@ fun App(store: TokenStore, layout: LayoutPrefs, repo: Repository) {
         Screen.Raw -> RawData(data) { screen = Screen.Main }
         Screen.Main -> Box(Modifier.fillMaxSize().background(if (tab == Tab.Charge) C.dbg else C.bg)) {
             when (tab) {
-                Tab.Home -> HomeScreen(car) { refreshTick++ }
+                Tab.Home -> HomeScreen(car, lastFetch) { refreshTick++ }
                 Tab.Vehicle -> Dashboard(
                     data, error, layout, autoSeconds,
                     onRefresh = { refreshTick++ },
@@ -121,9 +123,9 @@ fun Dashboard(
                 IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Μενού") }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem(text = { Text("Ωμά δεδομένα API") }, onClick = { menu = false; onRaw() })
-                    listOf(15, 30, 60, 300).forEach { s ->
+                    listOf(5, 15, 30, 60).map { it * 60 }.forEach { s ->
                         DropdownMenuItem(
-                            text = { Text("Ανανέωση κάθε ${s}s" + if (s == autoSeconds) " ✓" else "") },
+                            text = { Text("Αυτόματη ανανέωση κάθε ${s / 60} λεπτά" + if (s == autoSeconds) " ✓" else "") },
                             onClick = { menu = false; onInterval(s) })
                     }
                     DropdownMenuItem(text = { Text("Αποσύνδεση") }, onClick = { menu = false; onLogout() })

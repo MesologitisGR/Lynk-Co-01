@@ -94,7 +94,7 @@ private fun RoundIcon(icon: ImageVector, bg: Color, tint: Color, size: Dp = 44.d
 // ------------------------------------------------------------------ ΑΡΧΙΚΗ
 
 @Composable
-fun HomeScreen(car: Car, onRefresh: () -> Unit) {
+fun HomeScreen(car: Car, lastFetch: Long, onRefresh: () -> Unit) {
     val sub = (if (car.running) "Σε λειτουργία" else "Σταθμευμένο") +
         (car.address?.let { " · $it" } ?: "")
     Column(
@@ -116,6 +116,14 @@ fun HomeScreen(car: Car, onRefresh: () -> Unit) {
             Box(Modifier.size(48.dp).clip(CircleShape).background(C.card).clickable { onRefresh() },
                 contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Refresh, "Ανανέωση", tint = C.ink) }
         }
+        val age = ageText(car.carReportAt)
+        val stale = (ageMinutes(car.carReportAt) ?: 0) > 360
+        val checked = if (lastFetch > 0) java.text.SimpleDateFormat("HH:mm", EL).format(java.util.Date(lastFetch)) else "—"
+        Spacer(Modifier.height(10.dp))
+        Text("Αναφορά αυτοκινήτου: ${age ?: "—"} · έλεγχος cloud $checked",
+            fontSize = 12.sp, color = if (stale) C.bad else C.muted)
+        if (stale) Text("Το cloud δείχνει την τελευταία αναφορά του αυτοκινήτου, όχι ζωντανά δεδομένα.",
+            fontSize = 12.sp, color = C.bad)
         Spacer(Modifier.height(22.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
@@ -454,7 +462,8 @@ fun StatusScreen(car: Car, onRaw: () -> Unit, onLogout: () -> Unit) {
                 if (openCount > 0) St.BAD else if (doorStates.isNotEmpty() && doorStates.all { it == false }) St.GOOD else St.UNKNOWN)
         }
         Spacer(Modifier.height(16.dp))
-        Text("Δεδομένα οχήματος ${utcText(car.updatedAt)}", fontSize = 13.sp, color = C.muted)
+        Text("Δεδομένα οχήματος ${utcText(car.carReportAt)}" + (ageText(car.carReportAt)?.let { " ($it)" } ?: ""),
+            fontSize = 13.sp, color = C.muted)
         Spacer(Modifier.height(18.dp))
         Row(Modifier.clickable { onRaw() }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.DataObject, null, tint = C.ink, modifier = Modifier.size(20.dp))
