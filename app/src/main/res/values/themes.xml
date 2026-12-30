@@ -1,3 +1,7 @@
 <resources>
-    <style name="Theme.LynkDash" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.LynkDash" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#06080C</item>
+        <item name="android:statusBarColor">#06080C</item>
+        <item name="android:navigationBarColor">#06080C</item>
+    </style>
 </resources>

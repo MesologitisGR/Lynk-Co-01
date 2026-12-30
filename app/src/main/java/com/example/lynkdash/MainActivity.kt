@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -37,7 +38,11 @@ class MainActivity : ComponentActivity() {
         val store = TokenStore(this)
         val layout = LayoutPrefs(this)
         val repo = Repository(store)
-        setContent { MaterialTheme { App(store, layout, repo) } }
+        setContent {
+            MaterialTheme(colorScheme = LynkColors) {
+                CompositionLocalProvider(LocalContentColor provides Color.White) { App(store, layout, repo) }
+            }
+        }
     }
 }
 
@@ -78,7 +83,7 @@ fun App(store: TokenStore, layout: LayoutPrefs, repo: Repository) {
         Screen.Login -> LoginScreen(store) { screen = Screen.Main }
         Screen.Edit -> EditLayout(layout) { screen = Screen.Main }
         Screen.Raw -> RawData(data) { screen = Screen.Main }
-        Screen.Main -> Box(Modifier.fillMaxSize().background(if (tab == Tab.Charge) C.dbg else C.bg)) {
+        Screen.Main -> Box(Modifier.fillMaxSize().liquidBackground()) {
             when (tab) {
                 Tab.Home -> HomeScreen(car, lastFetch) { refreshTick++ }
                 Tab.Vehicle -> Dashboard(
@@ -112,11 +117,12 @@ fun Dashboard(
     onInterval: (Int) -> Unit, onLogout: () -> Unit,
 ) {
     val items = remember(data) { layout.load().filter { it.visible }.mapNotNull { Tiles.byId(it.id) } }
+    val car = remember(data) { Car(data) }
     var menu by remember { mutableStateOf(false) }
-    Scaffold(containerColor = C.bg, topBar = {
+    Scaffold(containerColor = Color.Transparent, contentColor = Color.White, topBar = {
         TopAppBar(
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = C.bg),
-            title = { Text("Όχημα · τα πλακίδιά μου") },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+            title = { Text("Όχημα") },
             actions = {
                 IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Ανανέωση") }
                 IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, "Layout") }
@@ -141,8 +147,23 @@ fun Dashboard(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(bottom = 110.dp),
             ) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "topview") {
+                    Column {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            car.locked?.let { lk ->
+                                GlassChip(if (lk) "Κλειδωμένο" else "Ξεκλείδωτο", if (lk) C.ok else C.warn,
+                                    icon = if (lk) Icons.Default.Lock else Icons.Default.LockOpen)
+                            }
+                            if (car.hasOpenState) {
+                                if (car.openCount > 0) GlassChip("Υπάρχουν ανοιχτά", C.bad, dot = true)
+                                else GlassChip("Όλα κλειστά", C.ok, dot = true)
+                            }
+                        }
+                        CarTopView(car)
+                    }
+                }
                 items(items, key = { it.id }) { t ->
-                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = C.card)) {
+                    Box(Modifier.fillMaxWidth().glass(RoundedCornerShape(20.dp))) {
                         Column(Modifier.padding(14.dp)) {
                             Text(t.title, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(6.dp))

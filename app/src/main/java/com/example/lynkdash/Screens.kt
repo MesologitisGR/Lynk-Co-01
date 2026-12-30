@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -27,7 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -48,46 +53,65 @@ enum class Tab(val label: String, val icon: ImageVector) {
     Status("Κατάσταση", Icons.Outlined.FavoriteBorder),
 }
 
-/** Πλωτή κάτω μπάρα: η επιλεγμένη καρτέλα φαίνεται ως λευκό "χάπι" με ετικέτα. */
+/** Πλωτή γυάλινη κάτω μπάρα: η επιλεγμένη καρτέλα φωτίζεται με μπλε/κυανό και δείχνει ετικέτα. */
 @Composable
 fun NavBar(sel: Tab, dark: Boolean, onSel: (Tab) -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)
-            .clip(RoundedCornerShape(36.dp))
-            .background(if (dark) Color(0xFF23232C) else C.dark)
+        modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp)
+            .glass(RoundedCornerShape(34.dp), strong = true)
             .padding(6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Tab.values().forEach { t ->
             val on = t == sel
+            val pill = RoundedCornerShape(26.dp)
             Row(
-                Modifier.clip(RoundedCornerShape(30.dp))
-                    .background(if (on) Color.White else Color.Transparent)
+                Modifier.clip(pill)
+                    .then(if (on) Modifier.background(Brush.linearGradient(listOf(C.acc.copy(alpha = 0.40f), C.acc2.copy(alpha = 0.18f))))
+                        .border(1.dp, C.acc2.copy(alpha = 0.35f), pill) else Modifier)
                     .clickable { onSel(t) }
-                    .padding(horizontal = if (on) 16.dp else 12.dp, vertical = 12.dp),
+                    .padding(horizontal = if (on) 14.dp else 11.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(t.icon, t.label, tint = if (on) C.ink else Color.White, modifier = Modifier.size(22.dp))
+                Icon(t.icon, t.label, tint = if (on) C.acc2 else C.muted, modifier = Modifier.size(22.dp))
                 if (on) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(t.label, color = C.ink, fontSize = 15.sp, maxLines = 1)
+                    Spacer(Modifier.width(7.dp))
+                    Text(t.label, color = Color.White, fontSize = 14.sp, maxLines = 1)
                 }
             }
         }
     }
 }
 
+/** Γυάλινη κάρτα. Η παράμετρος bg διατηρείται μόνο για συμβατότητα με παλιές κλήσεις. */
 @Composable
-private fun Box2(modifier: Modifier = Modifier, bg: Color = C.card, pad: Dp = 18.dp,
-                 content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(28.dp)).background(bg).padding(pad), content = content)
+private fun Box2(modifier: Modifier = Modifier, @Suppress("UNUSED_PARAMETER") bg: Color = Color.Unspecified,
+                 pad: Dp = 18.dp, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.glass(RoundedCornerShape(26.dp)).padding(pad), content = content)
 }
 
 @Composable
-private fun RoundIcon(icon: ImageVector, bg: Color, tint: Color, size: Dp = 44.dp) {
-    Box(Modifier.size(size).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.5f))
+private fun RoundIcon(icon: ImageVector, accent: Color = C.acc2, size: Dp = 44.dp) {
+    Box(Modifier.size(size).glass(CircleShape), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = accent, modifier = Modifier.size(size * 0.5f))
+    }
+}
+
+/** Υγρή τμηματική μπάρα (π.χ. μπαταρία, καύσιμο). */
+@Composable
+private fun LiquidBar(pct: Double, color: Color, segments: Int = 10, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        repeat(segments) { i ->
+            val fill = ((pct / 100 * segments) - i).coerceIn(0.0, 1.0).toFloat()
+            Box(Modifier.weight(1f).height(11.dp).clip(RoundedCornerShape(7.dp)).background(Color(0x16FFFFFF))) {
+                if (fill > 0f) Box(
+                    Modifier.fillMaxHeight().fillMaxWidth(fill).background(
+                        Brush.verticalGradient(listOf(lerp(color, Color.White, 0.55f), color, lerp(color, Color.Black, 0.3f)))
+                    )
+                )
+            }
+        }
     }
 }
 
@@ -98,143 +122,121 @@ fun HomeScreen(car: Car, lastFetch: Long, onRefresh: () -> Unit) {
     val sub = (if (car.running) "Σε λειτουργία" else "Σταθμευμένο") +
         (car.address?.let { " · $it" } ?: "")
     Column(
-        Modifier.fillMaxSize().background(C.bg).verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 110.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            RoundIcon(Icons.Outlined.DirectionsCar, C.dark, Color.White, 48.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Lynk & Co 01", fontSize = 20.sp, color = C.ink)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(C.dot))
-                    Spacer(Modifier.width(6.dp))
-                    Text(sub, fontSize = 13.sp, color = C.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (LynkConfig.USE_DEMO) Text("DEMO δεδομένα", fontSize = 11.sp, color = C.bad)
+            Image(painterResource(R.drawable.logo_white), "Lynk & Co", contentScale = ContentScale.Fit,
+                modifier = Modifier.height(26.dp).padding(start = 6.dp))
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.size(44.dp).glass(CircleShape).clickable { onRefresh() }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Refresh, "Ανανέωση", tint = C.ink, modifier = Modifier.size(22.dp))
             }
-            Box(Modifier.size(48.dp).clip(CircleShape).background(C.card).clickable { onRefresh() },
-                contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Refresh, "Ανανέωση", tint = C.ink) }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("Lynk & Co 01", fontSize = 22.sp, color = C.ink, modifier = Modifier.padding(start = 6.dp))
+        Text(sub, fontSize = 13.sp, color = C.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 6.dp))
+        if (LynkConfig.USE_DEMO) Text("DEMO δεδομένα", fontSize = 11.sp, color = C.bad, modifier = Modifier.padding(start = 6.dp))
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            car.locked?.let { lk ->
+                GlassChip(if (lk) "Κλειδωμένο" else "Ξεκλείδωτο", if (lk) C.ok else C.warn,
+                    icon = if (lk) Icons.Outlined.Lock else Icons.Outlined.LockOpen)
+            }
+            if (car.hasOpenState) {
+                if (car.openCount > 0) GlassChip("${car.openCount} ανοιχτά", C.bad, dot = true)
+                else GlassChip("Όλα κλειστά", C.ok, dot = true)
+            }
         }
         val age = ageText(car.carReportAt)
         val stale = (ageMinutes(car.carReportAt) ?: 0) > 360
         val checked = if (lastFetch > 0) java.text.SimpleDateFormat("HH:mm", EL).format(java.util.Date(lastFetch)) else "—"
         Spacer(Modifier.height(10.dp))
         Text("Αναφορά αυτοκινήτου: ${age ?: "—"} · έλεγχος cloud $checked",
-            fontSize = 12.sp, color = if (stale) C.bad else C.muted)
+            fontSize = 12.sp, color = if (stale) C.bad else C.muted, modifier = Modifier.padding(start = 6.dp))
         if (stale) Text("Το cloud δείχνει την τελευταία αναφορά του αυτοκινήτου, όχι ζωντανά δεδομένα.",
-            fontSize = 12.sp, color = C.bad)
-        Spacer(Modifier.height(22.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Text("Συνολική αυτονομία", fontSize = 14.sp, color = C.muted)
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(fmt(car.totalRange), fontSize = 64.sp, fontWeight = FontWeight.Light, color = C.ink)
-                    Text(" km", fontSize = 22.sp, color = C.muted, modifier = Modifier.padding(bottom = 14.dp))
-                }
-            }
-            val lk = car.locked
-            if (lk != null) {
-                Row(Modifier.clip(RoundedCornerShape(20.dp)).background(C.card).padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (lk) Icons.Outlined.Lock else Icons.Outlined.LockOpen, null, tint = C.ink, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (lk) "Κλειδωμένο" else "Ξεκλείδωτο", fontSize = 14.sp, color = C.ink)
-                }
-            }
-        }
+            fontSize = 12.sp, color = C.bad, modifier = Modifier.padding(start = 6.dp))
+
         // Φωτογραφία οχήματος: πάτα για να διαλέξεις άλλη
         val ctx = LocalContext.current
         var img by remember { mutableStateOf(CarImage.load(ctx)) }
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             if (uri != null && CarImage.save(ctx, uri)) img = CarImage.load(ctx)
         }
-        Box(Modifier.fillMaxWidth().height(190.dp).clickable { picker.launch("image/*") },
-            contentAlignment = Alignment.Center) {
-            val bmp = img
-            if (bmp != null) {
-                Image(bmp, "Φωτογραφία οχήματος", contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)))
-            } else {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Outlined.DirectionsCar, null, tint = C.ink.copy(alpha = 0.85f), modifier = Modifier.size(120.dp))
-                    Text("Πάτα για να βάλεις φωτογραφία του αυτοκινήτου", fontSize = 12.sp, color = C.muted)
-                }
+        Box(Modifier.fillMaxWidth().height(236.dp).clickable { picker.launch("image/*") }) {
+            Box(Modifier.align(Alignment.Center).fillMaxWidth().height(200.dp).background(
+                Brush.radialGradient(listOf(Color(0x551F7BFF), Color.Transparent))))
+            img?.let {
+                Image(it, "Φωτογραφία οχήματος", contentScale = ContentScale.Fit,
+                    modifier = Modifier.align(Alignment.Center).fillMaxWidth().padding(top = 34.dp, bottom = 6.dp, start = 4.dp, end = 4.dp))
             }
-        }
-        Spacer(Modifier.height(8.dp))
-
-        // Μπαταρία
-        Box2(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RoundIcon(Icons.Outlined.Bolt, C.bg, C.ink)
-                Spacer(Modifier.width(12.dp))
-                Text("Μπαταρία", fontSize = 17.sp, color = C.ink)
-                Text((if (car.plugged) "συνδεδεμένο" else "δεν είναι συνδεδεμένο") + " · ${fmt(LynkConfig.BATTERY_KWH, 1)} kWh",
-                    fontSize = 12.sp, color = C.muted, textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(start = 8.dp))
-            }
-            Spacer(Modifier.height(16.dp))
-            val pct = car.batteryPct ?: 0.0
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    repeat(6) { i ->
-                        val fill = ((pct / 100 * 6) - i).coerceIn(0.0, 1.0).toFloat()
-                        Box(Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(10.dp)).background(C.line)) {
-                            Box(Modifier.fillMaxHeight().fillMaxWidth(fill).background(C.dark))
-                        }
-                    }
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(horizontalAlignment = Alignment.Start) {
-                    Text(if (car.batteryPct == null) "—" else "${fmt(pct)}%", fontSize = 34.sp, color = C.ink)
-                    Text("${fmt(car.evRange)} km ηλεκτρικά", fontSize = 13.sp, color = C.muted)
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        // Καύσιμο + Κατανάλωση
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box2(Modifier.weight(1f).fillMaxHeight()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RoundIcon(Icons.Outlined.LocalGasStation, C.bg, C.ink, 40.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Text("Καύσιμο", fontSize = 17.sp, color = C.ink)
-                }
-                Spacer(Modifier.height(24.dp))
-                Text(if (car.fuelPct == null) "—" else "${fmt(car.fuelPct)}%", fontSize = 34.sp, color = C.ink)
-                Text("${fmt(car.fuelRange)} km · ${fmt(car.fuelL, 1)} L", fontSize = 13.sp, color = C.muted)
-            }
-            Box2(Modifier.weight(1f).fillMaxHeight(), bg = C.dark) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RoundIcon(Icons.Outlined.Speed, Color.White, C.ink, 40.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Text("Κατανάλωση", fontSize = 17.sp, color = Color.White, maxLines = 1)
-                }
-                Spacer(Modifier.height(24.dp))
+            Column(Modifier.align(Alignment.TopStart).padding(top = 8.dp).glass(RoundedCornerShape(20.dp))
+                .padding(horizontal = 14.dp, vertical = 9.dp)) {
+                Text("Συνολική αυτονομία", fontSize = 11.sp, color = C.muted)
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(fmt(car.consumption, 1), fontSize = 34.sp, color = Color.White)
-                    Text(" L/100", fontSize = 14.sp, color = Color.White, modifier = Modifier.padding(bottom = 6.dp))
+                    Text(fmt(car.totalRange), fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = C.ink)
+                    Text(" km", fontSize = 12.sp, color = C.muted, modifier = Modifier.padding(bottom = 3.dp))
                 }
-                Text("μέσος όρος", fontSize = 13.sp, color = Color(0xFFD0CEDA))
+            }
+            Column(Modifier.align(Alignment.CenterEnd).padding(top = 60.dp).glass(RoundedCornerShape(20.dp))
+                .padding(horizontal = 14.dp, vertical = 9.dp)) {
+                Text("Εξωτερική", fontSize = 11.sp, color = C.muted)
+                Text(if (car.outside == null) "—" else "${fmt(car.outside)}°C", fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold, color = C.ink)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+
+        // Μπαταρία + Καύσιμο
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box2(Modifier.weight(1f).fillMaxHeight(), pad = 16.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Bolt, null, tint = C.acc2, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp)); Text("Μπαταρία", fontSize = 13.sp, color = C.muted)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(if (car.batteryPct == null) "—" else "${fmt(car.batteryPct)}%", fontSize = 36.sp,
+                    fontWeight = FontWeight.SemiBold, color = C.ink)
+                Spacer(Modifier.height(8.dp))
+                LiquidBar(car.batteryPct ?: 0.0, C.acc)
+                Spacer(Modifier.height(8.dp))
+                Text("${fmt(car.evRange)} km · ${fmt(car.batteryKwh, 1)} kWh", fontSize = 12.sp, color = C.muted)
+                Text(if (car.plugged) "συνδεδεμένο" else "δεν είναι συνδεδεμένο", fontSize = 11.sp,
+                    color = if (car.plugged) C.ok else C.muted)
+            }
+            Box2(Modifier.weight(1f).fillMaxHeight(), pad = 16.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.LocalGasStation, null, tint = C.warn, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp)); Text("Καύσιμο", fontSize = 13.sp, color = C.muted)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(if (car.fuelPct == null) "—" else "${fmt(car.fuelPct)}%", fontSize = 36.sp,
+                    fontWeight = FontWeight.SemiBold, color = C.ink)
+                Spacer(Modifier.height(8.dp))
+                LiquidBar(car.fuelPct ?: 0.0, C.warn)
+                Spacer(Modifier.height(8.dp))
+                Text("${fmt(car.fuelL, 1)} L · ${fmt(car.fuelRange)} km", fontSize = 12.sp, color = C.muted)
             }
         }
         Spacer(Modifier.height(12.dp))
-        // Μέσα / Έξω / Χιλιόμετρα
-        Box2(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Stat("Μέσα", if (car.inside == null) "—" else "${fmt(car.inside)}°")
-                Stat("Έξω", if (car.outside == null) "—" else "${fmt(car.outside)}°")
-                Stat("Χιλιόμετρα", fmt(car.odometer))
-            }
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Mini("Χιλιόμετρα", fmt(car.odometer), "km", Modifier.weight(1f))
+            Mini("Μέση κατανάλωση", fmt(car.consumption, 1), "L/100", Modifier.weight(1f))
+            Mini("Εσωτερική", if (car.inside == null) "—" else fmt(car.inside), "°C", Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun Stat(label: String, value: String) {
-    Column {
-        Text(label, fontSize = 13.sp, color = C.muted)
-        Text(value, fontSize = 26.sp, color = C.ink)
+private fun Mini(label: String, value: String, unit: String, modifier: Modifier) {
+    Column(modifier.fillMaxHeight().glass(RoundedCornerShape(20.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Text(label, fontSize = 11.sp, color = C.muted)
+        Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(value, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = C.ink)
+            Text(" $unit", fontSize = 11.sp, color = C.muted, modifier = Modifier.padding(bottom = 2.dp))
+        }
     }
 }
 
@@ -248,17 +250,12 @@ fun ChargingScreen(car: Car) {
     val kw = ChargeTracker.kw()
     val hours = car.timeToFull?.takeIf { car.plugged && it > 0 }?.div(60.0)
     Column(
-        Modifier.fillMaxSize().background(C.dbg).verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 110.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Φόρτιση", fontSize = 30.sp, color = Color.White, modifier = Modifier.weight(1f))
-            Row(Modifier.clip(RoundedCornerShape(20.dp)).background(C.dcard).padding(horizontal = 14.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(9.dp).clip(CircleShape).background(if (car.plugged) C.dot else Color(0xFF8A8895)))
-                Spacer(Modifier.width(8.dp))
-                Text(chipText, fontSize = 13.sp, color = Color.White)
-            }
+            GlassChip(chipText, if (car.plugged) C.ok else C.muted, dot = true)
         }
         Spacer(Modifier.height(24.dp))
         Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.Center) {
@@ -266,19 +263,27 @@ fun ChargingScreen(car: Car) {
                 val sw = 16.dp.toPx()
                 val inset = sw / 2
                 val arcSize = Size(size.width - sw, size.height - sw)
-                drawArc(C.dline, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(sw))
-                if (pct != null) drawArc(Color.White, -90f, (360f * pct / 100).toFloat(), false,
-                    Offset(inset, inset), arcSize, style = Stroke(sw, cap = StrokeCap.Round))
+                drawArc(Color(0x24FFFFFF), 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(sw))
+                if (pct != null && pct > 0) {
+                    val sweep = (360f * pct / 100).toFloat()
+                    val f = (pct / 100).toFloat().coerceIn(0.02f, 1f)
+                    rotate(-90f) {
+                        drawArc(C.acc2.copy(alpha = 0.22f), 0f, sweep, false, Offset(inset, inset), arcSize,
+                            style = Stroke(sw * 1.9f, cap = StrokeCap.Round))
+                        drawArc(Brush.sweepGradient(0f to C.acc, f to C.acc2, 1f to C.acc2), 0f, sweep, false,
+                            Offset(inset, inset), arcSize, style = Stroke(sw, cap = StrokeCap.Round))
+                    }
+                }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Outlined.Bolt, null, tint = C.dmuted, modifier = Modifier.size(30.dp))
+                Icon(Icons.Outlined.Bolt, null, tint = C.acc2, modifier = Modifier.size(30.dp))
                 Text(if (pct == null) "—" else "${fmt(pct)}%", fontSize = 56.sp, fontWeight = FontWeight.Medium, color = Color.White)
                 Text(statusText, fontSize = 15.sp, color = C.dmuted)
             }
         }
         Spacer(Modifier.height(20.dp))
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box2(Modifier.weight(1f).fillMaxHeight(), bg = C.dcard) {
+            Box2(Modifier.weight(1f).fillMaxHeight()) {
                 Text("Ταχύτητα", fontSize = 14.sp, color = C.dmuted)
                 Spacer(Modifier.height(24.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -287,7 +292,7 @@ fun ChargingScreen(car: Car) {
                 }
                 Text("κατά τη φόρτιση", fontSize = 13.sp, color = Color(0xFFCFCDDA))
             }
-            Box2(Modifier.weight(1f).fillMaxHeight(), bg = C.dcard) {
+            Box2(Modifier.weight(1f).fillMaxHeight()) {
                 Text("Μέχρι πλήρη", fontSize = 14.sp, color = C.dmuted)
                 Spacer(Modifier.height(24.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -298,7 +303,7 @@ fun ChargingScreen(car: Car) {
             }
         }
         Spacer(Modifier.height(12.dp))
-        Box2(Modifier.fillMaxWidth(), bg = C.dcard) {
+        Box2(Modifier.fillMaxWidth()) {
             DRow("Φορτίστηκαν σε αυτή τη συνεδρία", ChargeTracker.sessionKwh()?.let { "${fmt(it, 1)} kWh" } ?: "–")
             DRow("Στη μπαταρία", "${fmt(car.batteryKwh, 1)} / ${fmt(LynkConfig.BATTERY_KWH, 1)} kWh")
             DRow("Ηλεκτρική αυτονομία", "${fmt(car.evRange)} km", last = true)
@@ -323,13 +328,13 @@ private fun DRow(label: String, value: String, last: Boolean = false) {
 @Composable
 fun PlaceScreen(car: Car) {
     val ctx = LocalContext.current
-    Column(Modifier.fillMaxSize().background(C.bg).verticalScroll(rememberScrollState())
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 110.dp)) {
         Text("Τοποθεσία", fontSize = 30.sp, color = C.ink)
         Spacer(Modifier.height(16.dp))
         Box2(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RoundIcon(Icons.Outlined.Place, C.bg, C.ink)
+                RoundIcon(Icons.Outlined.Place)
                 Spacer(Modifier.width(12.dp))
                 Text(if (car.running) "Σε λειτουργία" else "Σταθμευμένο", fontSize = 17.sp, color = C.ink)
             }
@@ -340,11 +345,11 @@ fun PlaceScreen(car: Car) {
         }
         Spacer(Modifier.height(14.dp))
         if (car.lat != null && car.lon != null) {
-            Box(Modifier.clip(RoundedCornerShape(30.dp)).background(C.dark).clickable {
+            Box(Modifier.glass(RoundedCornerShape(30.dp), strong = true).clickable {
                 val uri = Uri.parse("geo:${car.lat},${car.lon}?q=${car.lat},${car.lon}(Lynk%20%26%20Co)")
                 runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
             }.padding(horizontal = 22.dp, vertical = 14.dp)) {
-                Text("Άνοιγμα στους Χάρτες", color = Color.White, fontSize = 15.sp)
+                Text("Άνοιγμα στους Χάρτες", color = C.acc2, fontSize = 15.sp)
             }
         }
     }
@@ -419,13 +424,13 @@ fun StatusScreen(car: Car, onRaw: () -> Unit, onLogout: () -> Unit) {
     val hrs = car.v(m + "engineHoursToService")?.toDoubleOrNull()
     val warn = judge(car.v(m + "serviceWarningStatus"))
 
-    Column(Modifier.fillMaxSize().background(C.bg).verticalScroll(rememberScrollState())
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 110.dp)) {
         Text("Κατάσταση", fontSize = 30.sp, color = C.ink)
         if (summary.isNotEmpty()) Text(summary, fontSize = 14.sp, color = C.muted)
         Spacer(Modifier.height(14.dp))
 
-        Box2(Modifier.fillMaxWidth(), bg = C.dark) {
+        Box2(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth()) {
                 Text("Μέχρι το σέρβις", fontSize = 16.sp, color = Color.White, modifier = Modifier.weight(1f))
                 Text(when (warn) { St.GOOD -> "χωρίς προειδοποιήσεις"; St.BAD -> "προειδοποίηση"; else -> "" },
@@ -460,11 +465,25 @@ fun StatusScreen(car: Car, onRaw: () -> Unit, onLogout: () -> Unit) {
             Section("ΠΟΡΤΕΣ ΚΑΙ ΠΑΡΑΘΥΡΑ")
             LRow(doorsText, "${doorStates.size} έλεγχοι",
                 if (openCount > 0) St.BAD else if (doorStates.isNotEmpty() && doorStates.all { it == false }) St.GOOD else St.UNKNOWN)
+            listOf(
+                Triple("Πόρτα οδηγού", car.doorFL, "Ανοιχτή"), Triple("Πίσω πόρτα οδηγού", car.doorRL, "Ανοιχτή"),
+                Triple("Πόρτα συνοδηγού", car.doorFR, "Ανοιχτή"), Triple("Πίσω πόρτα συνοδηγού", car.doorRR, "Ανοιχτή"),
+                Triple("Παράθυρο οδηγού", car.winFL, "Ανοιχτό"), Triple("Πίσω παράθυρο οδηγού", car.winRL, "Ανοιχτό"),
+                Triple("Παράθυρο συνοδηγού", car.winFR, "Ανοιχτό"), Triple("Πίσω παράθυρο συνοδηγού", car.winRR, "Ανοιχτό"),
+                Triple("Πορτμπαγκάζ", car.trunkOpen, "Ανοιχτό"), Triple("Ηλιοροφή", car.sunroofOpen, "Ανοιχτή"),
+            ).forEach { (label, st, openWord) ->
+                if (st != null) LRow(label, if (st) openWord else if (openWord.endsWith("ή")) "Κλειστή" else "Κλειστό",
+                    if (st) St.BAD else St.GOOD)
+            }
         }
         Spacer(Modifier.height(16.dp))
         Text("Δεδομένα οχήματος ${utcText(car.carReportAt)}" + (ageText(car.carReportAt)?.let { " ($it)" } ?: ""),
             fontSize = 13.sp, color = C.muted)
         Spacer(Modifier.height(18.dp))
+        val vctx = LocalContext.current
+        val ver = remember { runCatching { vctx.packageManager.getPackageInfo(vctx.packageName, 0).versionName }.getOrNull() ?: "?" }
+        Text("Lynk&Co 01 · έκδοση $ver", fontSize = 12.sp, color = C.muted)
+        Spacer(Modifier.height(6.dp))
         Row(Modifier.clickable { onRaw() }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.DataObject, null, tint = C.ink, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp)); Text("Ωμά δεδομένα API", fontSize = 15.sp, color = C.ink)

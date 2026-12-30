@@ -29,7 +29,7 @@ fun openState(v: String?): Boolean? {
     val u = v.trim().uppercase()
     return when {
         "CLOSE" in u || "NOT_OPEN" in u || u == "FALSE" || u == "0" -> false
-        "OPEN" in u || u == "TRUE" || u == "1" -> true
+        "OPEN" in u || "AJAR" in u || u == "TRUE" || u == "1" -> true
         else -> null
     }
 }
@@ -70,6 +70,36 @@ class Car(val d: Flat) {
         get() = batteryPct?.let { it / 100 * LynkConfig.BATTERY_KWH }
     val locked: Boolean?
         get() = lockStr?.uppercase()?.let { when { "UNLOCK" in it -> false; "LOCK" in it -> true; else -> null } }
+    /** Πόρτες/παράθυρα ανά θέση. Οδηγός = αριστερά (τιμόνι αριστερά), συνοδηγός = δεξιά. true = ανοιχτό, null = άγνωστο. */
+    private fun vls(k: String) = openState(v(S + "vls." + k))
+    val doorFL = vls("doorOpenStatusDriver")
+    val doorFR = vls("doorOpenStatusPassenger")
+    val doorRL = vls("doorOpenStatusDriverRear")
+    val doorRR = vls("doorOpenStatusPassengerRear")
+    val winFL = vls("windowStatusDriver")
+    val winFR = vls("windowStatusPassenger")
+    val winRL = vls("windowStatusDriverRear")
+    val winRR = vls("windowStatusPassengerRear")
+    val trunkOpen = vls("trunkOpenStatus")
+    val sunroofOpen = vls("sunroofOpenStatus")
+    val hasOpenState: Boolean
+        get() = listOf(doorFL, doorFR, doorRL, doorRR, winFL, winFR, winRL, winRR, trunkOpen, sunroofOpen).any { it != null }
+    val openCount: Int
+        get() = listOf(doorFL, doorFR, doorRL, doorRR, winFL, winFR, winRL, winRR, trunkOpen, sunroofOpen).count { it == true }
+
+    /** Πίεση ελαστικού σε bar. Η μονάδα του API δεν είναι επιβεβαιωμένη: εκτιμάται από το μέγεθος της τιμής. */
+    private fun tyreBar(key: String): Double? = n(S + "vrs.vehicleTyresStatus.$key.pressure")?.let {
+        when {
+            it >= 100 -> it / 100          // kPa
+            it >= 20 -> it * 0.0689476     // psi
+            else -> it                     // bar
+        }
+    }
+    val tyreFL = tyreBar("driverFrontTyre")
+    val tyreFR = tyreBar("passengerFrontTyre")
+    val tyreRL = tyreBar("driverRearTyre")
+    val tyreRR = tyreBar("passengerRearTyre")
+
     val running: Boolean
         get() = engineStr?.uppercase()?.let { it == "TRUE" || it == "ON" || it == "1" || ("RUNNING" in it && "NOT" !in it) } ?: false
     val plugged: Boolean

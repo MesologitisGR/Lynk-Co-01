@@ -14,8 +14,9 @@ object CarImage {
 
     fun load(ctx: Context): ImageBitmap? {
         val f = file(ctx)
-        val bmp = if (f.exists()) BitmapFactory.decodeFile(f.path)
-        else runCatching { ctx.assets.open("car.png").use { BitmapFactory.decodeStream(it) } }.getOrNull()
+        val bmp = (if (f.exists()) BitmapFactory.decodeFile(f.path)
+        else runCatching { ctx.assets.open("car.png").use { BitmapFactory.decodeStream(it) } }.getOrNull())
+            ?: BitmapFactory.decodeResource(ctx.resources, R.drawable.car_hero)
         return bmp?.asImageBitmap()
     }
 
