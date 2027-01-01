@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Screen { Main, Edit, Raw, Login }
+enum class Screen { Main, Edit, Raw, Params, Login }
 
 @Composable
 fun App(store: TokenStore, layout: LayoutPrefs, repo: Repository) {
@@ -83,6 +83,7 @@ fun App(store: TokenStore, layout: LayoutPrefs, repo: Repository) {
         Screen.Login -> LoginScreen(store) { screen = Screen.Main }
         Screen.Edit -> EditLayout(layout) { screen = Screen.Main }
         Screen.Raw -> RawData(data) { screen = Screen.Main }
+        Screen.Params -> Box(Modifier.fillMaxSize().liquidBackground()) { ParamsScreen { screen = Screen.Main } }
         Screen.Main -> Box(Modifier.fillMaxSize().liquidBackground()) {
             when (tab) {
                 Tab.Home -> HomeScreen(car, lastFetch) { refreshTick++ }
@@ -96,7 +97,7 @@ fun App(store: TokenStore, layout: LayoutPrefs, repo: Repository) {
                 )
                 Tab.Charge -> ChargingScreen(car)
                 Tab.Place -> PlaceScreen(car)
-                Tab.Status -> StatusScreen(car, onRaw = { screen = Screen.Raw },
+                Tab.Status -> StatusScreen(car, onRaw = { screen = Screen.Raw }, onParams = { screen = Screen.Params },
                     onLogout = { store.clear(); screen = Screen.Login })
             }
             if (error != null && tab != Tab.Vehicle) {

@@ -100,7 +100,7 @@ private fun RoundIcon(icon: ImageVector, accent: Color = C.acc2, size: Dp = 44.d
 
 /** Υγρή τμηματική μπάρα (π.χ. μπαταρία, καύσιμο). */
 @Composable
-private fun LiquidBar(pct: Double, color: Color, segments: Int = 10, modifier: Modifier = Modifier) {
+fun LiquidBar(pct: Double, color: Color, segments: Int = 10, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         repeat(segments) { i ->
             val fill = ((pct / 100 * segments) - i).coerceIn(0.0, 1.0).toFloat()
@@ -365,15 +365,16 @@ private fun statusLine(label: String, raw: String?): Line {
 }
 
 @Composable
-fun StatusScreen(car: Car, onRaw: () -> Unit, onLogout: () -> Unit) {
+fun StatusScreen(car: Car, onRaw: () -> Unit, onParams: () -> Unit, onLogout: () -> Unit) {
     val m = "vehicle_record.maintenanceStatus."
     val s = "vehicle_shadow."
     val fluids = listOf(
         statusLine("Υγρό υαλοκαθαριστήρων", car.v(m + "washerFluidLevelStatus")),
         statusLine("Στάθμη λαδιού", car.v(m + "engineOilLevelStatus")),
         statusLine("Πίεση λαδιού", car.v(m + "engineOilPressureStatus")),
-        // Εικασία ονομάτων πεδίων: κρύβονται αν δεν υπάρχουν στο API
-        statusLine("Ψυκτικό υγρό", car.v(m + "engineCoolantLevelStatus")),
+        // Το portal της Lynk δείχνει το σωστό όνομα: coolantLevelStatus (κρατάμε και το παλιό ως εφεδρικό)
+        statusLine("Ψυκτικό υγρό", car.v(m + "coolantLevelStatus") ?: car.v(m + "engineCoolantLevelStatus")
+            ?: car.v(s + "vms.coolantLevelStatus")),
         statusLine("Υγρό φρένων", car.v(m + "brakeFluidLevelStatus")),
     ).filter { it.st != St.MISSING }
 
@@ -484,6 +485,10 @@ fun StatusScreen(car: Car, onRaw: () -> Unit, onLogout: () -> Unit) {
         val ver = remember { runCatching { vctx.packageManager.getPackageInfo(vctx.packageName, 0).versionName }.getOrNull() ?: "?" }
         Text("Lynk&Co 01 · έκδοση $ver", fontSize = 12.sp, color = C.muted)
         Spacer(Modifier.height(6.dp))
+        Row(Modifier.clickable { onParams() }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.BatteryChargingFull, null, tint = C.ink, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp)); Text("Παράμετροι διαγνωστικών (αρχείο JSON)", fontSize = 15.sp, color = C.ink)
+        }
         Row(Modifier.clickable { onRaw() }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.DataObject, null, tint = C.ink, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp)); Text("Ωμά δεδομένα API", fontSize = 15.sp, color = C.ink)
